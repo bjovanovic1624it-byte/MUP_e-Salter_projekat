@@ -1,0 +1,278 @@
+# Laravel Shift Blueprint - MUP e-Šalter
+# UC01: Dejan Žarković - pasoš, email registracija/prijava i SMS OTP,
+#       izbor stanice i termina, kartično plaćanje i potvrda.
+# UC02: Ema Kovaćs - lična karta, postojeći nalog, mađarski jezik,
+#       ispravka prezimena u zahtevu, provera podataka, kartično plaćanje pa termin.
+# UC03: Gavrilo Đorđević - vozačka dozvola, kvalifikovani sertifikat,
+#       podaci, tri prateća dokumenta, termin, plaćanje i fizički dolazak u MUP.
+#
+# Postojeći Laravel/Breeze User model se ne generiše ponovo. Proširiti users
+# migraciju/model poljima phone, jmbg, role i locale (email_verified_at
+# obično već postoji u Breeze instalaciji).
+# Blueprint pravi kostur; OTP, sertifikat, MUP provera, rezervacija termina,
+# stvarno plaćanje, upload fajlova i autorizacija moraju se implementirati ručno.
+
+models:
+  DocumentType:
+    name: string:100
+    slug: string:100 unique
+    description: nullable text
+    translations: nullable json
+    fee: decimal:10,2 default:0
+    is_active: boolean default:true
+
+  PoliceStation:
+    name: string:150
+    address: string:255
+    city: string:100
+    is_active: boolean default:true
+
+  ApplicationRequest:
+    user_id: id:user
+    document_type_id: id:document_type
+    request_number: string:40 unique
+    identity_method: string:30
+    locale: string:10 default:sr
+    status: string:30 default:draft
+    applicant_data: nullable json
+    fee_amount: decimal:10,2 default:0
+    submitted_at: nullable timestamp
+    physical_visit_required: boolean default:false
+    relationships:
+      belongsTo: User, DocumentType
+      hasOne: Appointment, Payment
+      hasMany: UploadedDocument
+
+  RequiredDocument:
+    document_type_id: id:document_type
+    name: string:150
+    description: nullable text
+    is_required: boolean default:true
+    relationships:
+      belongsTo: DocumentType
+      hasMany: UploadedDocument
+
+  UploadedDocument:
+    application_request_id: id:application_request
+    required_document_id: id:required_document nullable
+    file_path: string:255
+    original_name: string:255
+    mime_type: string:100
+    status: string:30 default:uploaded
+    relationships:
+      belongsTo: ApplicationRequest, RequiredDocument
+
+  Appointment:
+    application_request_id: id:application_request unique
+    police_station_id: id:police_station
+    appointment_at: datetime
+    status: string:30 default:booked
+    relationships:
+      belongsTo: ApplicationRequest, PoliceStation
+
+  Payment:
+    application_request_id: id:application_request unique
+    reference_number: nullable string:60 unique
+    amount: decimal:10,2
+    method: string:30
+    status: string:30 default:pending
+    provider_reference: nullable string:150
+    paid_at: nullable timestamp
+    relationships:
+      belongsTo: ApplicationRequest
+
+  LoginOtp:
+    user_id: id:user
+    code_hash: string:255
+    expires_at: datetime
+    consumed_at: nullable timestamp
+    attempts: integer default:0
+    relationships:
+      belongsTo: User
+
+controllers:
+  # Administrativni katalog vrsta dokumenata.
+  DocumentType:
+    index:
+      query: all
+      render: document-types.index with:documentTypes
+    create:
+      render: document-types.create
+    store:
+      validate: name, slug, description, translations, fee, is_active
+      save: documentType
+      redirect: document-types.index
+    show:
+      find: documentType
+      render: document-types.show with:documentType
+    edit:
+      find: documentType
+      render: document-types.edit with:documentType
+    update:
+      validate: name, slug, description, translations, fee, is_active
+      update: documentType
+      redirect: document-types.index
+    destroy:
+      delete: documentType
+      redirect: document-types.index
+
+  RequiredDocument:
+    index:
+      query: all
+      render: required-documents.index with:requiredDocuments
+    create:
+      render: required-documents.create
+    store:
+      validate: document_type_id, name, description, is_required
+      save: requiredDocument
+      redirect: required-documents.index
+    show:
+      find: requiredDocument
+      render: required-documents.show with:requiredDocument
+    edit:
+      find: requiredDocument
+      render: required-documents.edit with:requiredDocument
+    update:
+      validate: document_type_id, name, description, is_required
+      update: requiredDocument
+      redirect: required-documents.index
+    destroy:
+      delete: requiredDocument
+      redirect: required-documents.index
+
+  PoliceStation:
+    index:
+      query: all
+      render: police-stations.index with:policeStations
+    create:
+      render: police-stations.create
+    store:
+      validate: name, address, city, is_active
+      save: policeStation
+      redirect: police-stations.index
+    show:
+      find: policeStation
+      render: police-stations.show with:policeStation
+    edit:
+      find: policeStation
+      render: police-stations.edit with:policeStation
+    update:
+      validate: name, address, city, is_active
+      update: policeStation
+      redirect: police-stations.index
+    destroy:
+      delete: policeStation
+      redirect: police-stations.index
+
+  # Zahtevi/nacrti. Dodati proveru vlasništva (Policy/authorize) pre pristupa.
+  ApplicationRequest:
+    index:
+      query: all
+      render: application-requests.index with:applicationRequests
+    create:
+      render: application-requests.create
+    store:
+      validate: document_type_id, identity_method, locale, applicant_data
+      save: applicationRequest
+      redirect: application-requests.show with:applicationRequest
+    show:
+      find: applicationRequest
+      render: application-requests.show with:applicationRequest
+    edit:
+      find: applicationRequest
+      render: application-requests.edit with:applicationRequest
+    update:
+      validate: applicant_data, status
+      update: applicationRequest
+      redirect: application-requests.show with:applicationRequest
+    destroy:
+      delete: applicationRequest
+      redirect: application-requests.index
+
+  # UC01, UC02 i UC03: izbor ili promena termina.
+  Appointment:
+    index:
+      query: all
+      render: appointments.index with:appointments
+    create:
+      render: appointments.create
+    store:
+      validate: application_request_id, police_station_id, appointment_at
+      save: appointment
+      redirect: appointments.show with:appointment
+    show:
+      find: appointment
+      render: appointments.show with:appointment
+    edit:
+      find: appointment
+      render: appointments.edit with:appointment
+    update:
+      validate: police_station_id, appointment_at, status
+      update: appointment
+      redirect: appointments.show with:appointment
+    destroy:
+      delete: appointment
+      redirect: appointments.index
+
+  # Kartica je metod plaćanja u sva tri konkretna scenarija.
+  # Uplatnica može ostati dodatna opcija iz opšteg prototipa.
+  Payment:
+    index:
+      query: all
+      render: payments.index with:payments
+    create:
+      render: payments.create
+    store:
+      validate: application_request_id, amount, method
+      save: payment
+      redirect: payments.show with:payment
+    show:
+      find: payment
+      render: payments.show with:payment
+    edit:
+      find: payment
+      render: payments.edit with:payment
+    update:
+      validate: method, status, provider_reference, paid_at
+      update: payment
+      redirect: payments.show with:payment
+    destroy:
+      delete: payment
+      redirect: payments.index
+
+  # UC03: potvrda ispita, prva pomoć i važeće lekarsko uverenje.
+  UploadedDocument:
+    index:
+      query: all
+      render: uploaded-documents.index with:uploadedDocuments
+    create:
+      render: uploaded-documents.create
+    store:
+      validate: application_request_id, required_document_id, file_path, original_name, mime_type
+      save: uploadedDocument
+      redirect: uploaded-documents.index
+    show:
+      find: uploadedDocument
+      render: uploaded-documents.show with:uploadedDocument
+    edit:
+      find: uploadedDocument
+      render: uploaded-documents.edit with:uploadedDocument
+    update:
+      validate: status
+      update: uploadedDocument
+      redirect: uploaded-documents.index
+    destroy:
+      delete: uploadedDocument
+      redirect: uploaded-documents.index
+
+  # UC01: SMS OTP. Generisanje/slanje/hash/provera/istek koda dopunjavaju se ručno.
+  LoginOtp:
+    create:
+      render: login-otp.create
+    store:
+      validate: user_id, code_hash, expires_at
+      save: loginOtp
+      redirect: login-otp.show with:loginOtp
+    show:
+      find: loginOtp
+      render: login-otp.show with:loginOtp

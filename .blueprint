@@ -1,0 +1,95 @@
+created:
+    - app/Http/Controllers/DocumentTypeController.php
+    - app/Http/Controllers/RequiredDocumentController.php
+    - app/Http/Controllers/PoliceStationController.php
+    - app/Http/Controllers/ApplicationRequestController.php
+    - app/Http/Controllers/AppointmentController.php
+    - app/Http/Controllers/PaymentController.php
+    - app/Http/Controllers/UploadedDocumentController.php
+    - app/Http/Controllers/LoginOtpController.php
+    - database/factories/DocumentTypeFactory.php
+    - database/factories/PoliceStationFactory.php
+    - database/factories/ApplicationRequestFactory.php
+    - database/factories/RequiredDocumentFactory.php
+    - database/factories/UploadedDocumentFactory.php
+    - database/factories/AppointmentFactory.php
+    - database/factories/PaymentFactory.php
+    - database/factories/LoginOtpFactory.php
+    - database/migrations/2026_12_20_123751_create_document_types_table.php
+    - database/migrations/2026_12_20_123752_create_police_stations_table.php
+    - database/migrations/2026_12_20_123753_create_application_requests_table.php
+    - database/migrations/2026_12_20_123754_create_required_documents_table.php
+    - database/migrations/2026_12_20_123755_create_uploaded_documents_table.php
+    - database/migrations/2026_12_20_123756_create_appointments_table.php
+    - database/migrations/2026_12_20_123757_create_payments_table.php
+    - database/migrations/2026_12_20_123758_create_login_otps_table.php
+    - app/Models/DocumentType.php
+    - app/Models/PoliceStation.php
+    - app/Models/ApplicationRequest.php
+    - app/Models/RequiredDocument.php
+    - app/Models/UploadedDocument.php
+    - app/Models/Appointment.php
+    - app/Models/Payment.php
+    - app/Models/LoginOtp.php
+    - tests/Feature/Http/Controllers/DocumentTypeControllerTest.php
+    - tests/Feature/Http/Controllers/RequiredDocumentControllerTest.php
+    - tests/Feature/Http/Controllers/PoliceStationControllerTest.php
+    - tests/Feature/Http/Controllers/ApplicationRequestControllerTest.php
+    - tests/Feature/Http/Controllers/AppointmentControllerTest.php
+    - tests/Feature/Http/Controllers/PaymentControllerTest.php
+    - tests/Feature/Http/Controllers/UploadedDocumentControllerTest.php
+    - tests/Feature/Http/Controllers/LoginOtpControllerTest.php
+    - app/Http/Requests/DocumentTypeStoreRequest.php
+    - app/Http/Requests/DocumentTypeUpdateRequest.php
+    - app/Http/Requests/RequiredDocumentStoreRequest.php
+    - app/Http/Requests/RequiredDocumentUpdateRequest.php
+    - app/Http/Requests/PoliceStationStoreRequest.php
+    - app/Http/Requests/PoliceStationUpdateRequest.php
+    - app/Http/Requests/ApplicationRequestUpdateRequest.php
+    - app/Http/Requests/AppointmentUpdateRequest.php
+    - app/Http/Requests/PaymentUpdateRequest.php
+    - app/Http/Requests/UploadedDocumentStoreRequest.php
+    - app/Http/Requests/UploadedDocumentUpdateRequest.php
+    - app/Http/Requests/LoginOtpStoreRequest.php
+    - resources/views/document-types/index.blade.php
+    - resources/views/document-types/create.blade.php
+    - resources/views/document-types/show.blade.php
+    - resources/views/document-types/edit.blade.php
+    - resources/views/required-documents/index.blade.php
+    - resources/views/required-documents/create.blade.php
+    - resources/views/required-documents/show.blade.php
+    - resources/views/required-documents/edit.blade.php
+    - resources/views/police-stations/index.blade.php
+    - resources/views/police-stations/create.blade.php
+    - resources/views/police-stations/show.blade.php
+    - resources/views/police-stations/edit.blade.php
+    - resources/views/application-requests/index.blade.php
+    - resources/views/application-requests/create.blade.php
+    - resources/views/application-requests/show.blade.php
+    - resources/views/application-requests/edit.blade.php
+    - resources/views/appointments/index.blade.php
+    - resources/views/appointments/create.blade.php
+    - resources/views/appointments/show.blade.php
+    - resources/views/appointments/edit.blade.php
+    - resources/views/payments/index.blade.php
+    - resources/views/payments/create.blade.php
+    - resources/views/payments/show.blade.php
+    - resources/views/payments/edit.blade.php
+    - resources/views/uploaded-documents/index.blade.php
+    - resources/views/uploaded-documents/create.blade.php
+    - resources/views/uploaded-documents/show.blade.php
+    - resources/views/uploaded-documents/edit.blade.php
+    - resources/views/login-otp/create.blade.php
+    - resources/views/login-otp/show.blade.php
+updated:
+    - routes/web.php
+models:
+    ApplicationRequest: { user_id: 'id:user', document_type_id: 'id:document_type', request_number: 'string:40 unique', identity_method: 'string:30', locale: 'string:10 default:sr', status: 'string:30 default:draft', applicant_data: 'nullable json', fee_amount: 'decimal:10,2 default:0', submitted_at: 'nullable timestamp', physical_visit_required: 'boolean default:false', relationships: { belongsTo: 'User, DocumentType', hasOne: 'Appointment, Payment', hasMany: UploadedDocument } }
+    Appointment: { application_request_id: 'id:application_request unique', police_station_id: 'id:police_station', appointment_at: datetime, status: 'string:30 default:booked', relationships: { belongsTo: 'ApplicationRequest, PoliceStation' } }
+    DocumentType: { name: 'string:100', slug: 'string:100 unique', description: 'nullable text', translations: 'nullable json', fee: 'decimal:10,2 default:0', is_active: 'boolean default:true' }
+    LoginOtp: { user_id: 'id:user', code_hash: 'string:255', expires_at: datetime, consumed_at: 'nullable timestamp', attempts: 'integer default:0', relationships: { belongsTo: User } }
+    Payment: { application_request_id: 'id:application_request unique', reference_number: 'nullable string:60 unique', amount: 'decimal:10,2', method: 'string:30', status: 'string:30 default:pending', provider_reference: 'nullable string:150', paid_at: 'nullable timestamp', relationships: { belongsTo: ApplicationRequest } }
+    PoliceStation: { name: 'string:150', address: 'string:255', city: 'string:100', is_active: 'boolean default:true' }
+    RequiredDocument: { document_type_id: 'id:document_type', name: 'string:150', description: 'nullable text', is_required: 'boolean default:true', relationships: { belongsTo: DocumentType, hasMany: UploadedDocument } }
+    UploadedDocument: { application_request_id: 'id:application_request', required_document_id: 'id:required_document nullable', file_path: 'string:255', original_name: 'string:255', mime_type: 'string:100', status: 'string:30 default:uploaded', relationships: { belongsTo: 'ApplicationRequest, RequiredDocument' } }
+    User: { name: string, email: string, email_verified_at: 'timestamp nullable default:NULL', password: string, remember_token: 'string:100 nullable default:NULL' }
