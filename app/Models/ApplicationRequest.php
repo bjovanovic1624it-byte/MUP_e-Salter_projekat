@@ -101,7 +101,7 @@ class ApplicationRequest extends Model
     public static function generateRequestNumber(): string
     {
         do {
-            $number = 'MUP-' . now()->format('Y') . '-' . strtoupper(Str::random(6));
+            $number = 'MUP-'.now()->format('Y').'-'.strtoupper(Str::random(6));
         } while (self::query()->where('request_number', $number)->exists());
 
         return $number;

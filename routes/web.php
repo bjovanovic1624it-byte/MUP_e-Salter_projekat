@@ -33,7 +33,7 @@ Route::get('/locale/{locale}', function (Request $request, string $locale): Redi
         auth()->user()->update(['locale' => $locale]);
     }
 
-    return back()->with('status', 'Jezik aplikacije je promenjen na: ' . $supported[$locale] . '.');
+    return back()->with('status', 'Jezik aplikacije je promenjen na: '.$supported[$locale].'.');
 })->name('locale.switch');
 
 Route::resource('registrations', RegistrationController::class)->only('create', 'store');

@@ -13,7 +13,7 @@ class UploadedDocumentFactory extends Factory
         return [
             'application_request_id' => ApplicationRequest::factory(),
             'required_document_id' => RequiredDocument::factory(),
-            'file_path' => 'uploaded_documents/' . fake()->uuid() . '.pdf',
+            'file_path' => 'uploaded_documents/'.fake()->uuid().'.pdf',
             'original_name' => 'dokument.pdf',
             'mime_type' => 'application/pdf',
             'status' => 'uploaded',

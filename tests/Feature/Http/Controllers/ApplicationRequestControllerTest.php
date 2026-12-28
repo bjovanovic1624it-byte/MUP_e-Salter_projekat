@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\ApplicationRequest;
+use App\Models\Appointment;
 use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,7 +101,7 @@ final class ApplicationRequestControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $appReq = ApplicationRequest::factory()->create(['user_id' => $user->id]);
-        $appointment = \App\Models\Appointment::factory()->create(['application_request_id' => $appReq->id]);
+        $appointment = Appointment::factory()->create(['application_request_id' => $appReq->id]);
 
         $response = $this->actingAs($user)->get(route('application-requests.index'));
 

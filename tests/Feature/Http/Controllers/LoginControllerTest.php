@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -68,7 +69,7 @@ final class LoginControllerTest extends TestCase
         $response->assertSee('Српски (ћирилица)');
         $response->assertSee('Ruski (Русский)');
 
-        foreach (array_keys(\App\Http\Middleware\SetLocale::SUPPORTED_LOCALES) as $locale) {
+        foreach (array_keys(SetLocale::SUPPORTED_LOCALES) as $locale) {
             $this->get(route('locale.switch', $locale))->assertRedirect();
             $this->assertSame($locale, session('locale'));
         }
