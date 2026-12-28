@@ -134,4 +134,37 @@ final class ApplicationRequestControllerTest extends TestCase
 
         $this->assertModelMissing($applicationRequest);
     }
+
+    #[Test]
+    public function user_cannot_view_or_modify_another_users_application_request(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $applicationRequest = ApplicationRequest::factory()->create([
+            'user_id' => $owner->id,
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($otherUser)
+            ->get(route('application-requests.show', $applicationRequest))
+            ->assertForbidden();
+
+        $this->actingAs($otherUser)
+            ->get(route('application-requests.edit', $applicationRequest))
+            ->assertForbidden();
+
+        $this->actingAs($otherUser)
+            ->put(route('application-requests.update', $applicationRequest), [
+                'status' => 'submitted',
+                'applicant_data' => json_encode(['full_name' => 'Neovlašćena izmena']),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($otherUser)
+            ->delete(route('application-requests.destroy', $applicationRequest))
+            ->assertForbidden();
+
+        $this->assertSame('draft', $applicationRequest->fresh()->status);
+        $this->assertModelExists($applicationRequest);
+    }
 }

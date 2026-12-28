@@ -177,6 +177,14 @@ final class ApplicationRequestApiControllerTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['status']);
 
+        // 422 for disallowed status transition (draft -> paid)
+        $this->actingAs($owner)
+            ->patchJson("/api/application-requests/{$applicationRequest->id}", [
+                'status' => 'paid',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+
         // 200 PATCH update by owner
         $response = $this->actingAs($owner)
             ->patchJson("/api/application-requests/{$applicationRequest->id}", [

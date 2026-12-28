@@ -9,7 +9,6 @@ use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ApplicationRequestController extends Controller
@@ -85,7 +84,7 @@ class ApplicationRequestController extends Controller
         $applicationRequest = ApplicationRequest::create([
             'user_id' => $userId,
             'document_type_id' => $documentType->id,
-            'request_number' => 'MUP-' . now()->format('Y') . '-' . strtoupper(Str::random(6)),
+            'request_number' => ApplicationRequest::generateRequestNumber(),
             'identity_method' => $identityMethod,
             'locale' => $locale,
             'status' => $isDraft ? 'draft' : 'submitted',
@@ -123,6 +122,8 @@ class ApplicationRequestController extends Controller
 
     public function show(Request $request, ApplicationRequest $applicationRequest): View
     {
+        $this->authorizeOwnership($applicationRequest);
+
         $applicationRequest->load([
             'user',
             'documentType.requiredDocuments',
@@ -138,6 +139,8 @@ class ApplicationRequestController extends Controller
 
     public function edit(Request $request, ApplicationRequest $applicationRequest): View
     {
+        $this->authorizeOwnership($applicationRequest);
+
         $applicationRequest->load('documentType', 'user');
 
         return view('application-requests.edit', [
@@ -147,6 +150,8 @@ class ApplicationRequestController extends Controller
 
     public function update(ApplicationRequestUpdateRequest $request, ApplicationRequest $applicationRequest): RedirectResponse
     {
+        $this->authorizeOwnership($applicationRequest);
+
         $validated = $request->validated();
 
         $applicantData = $applicationRequest->applicant_data ?? [];
@@ -175,10 +180,19 @@ class ApplicationRequestController extends Controller
 
     public function destroy(Request $request, ApplicationRequest $applicationRequest): RedirectResponse
     {
+        $this->authorizeOwnership($applicationRequest);
+
         $applicationRequest->delete();
 
         return redirect()
             ->route('application-requests.index')
             ->with('status', 'Zahtev je obrisan.');
+    }
+
+    private function authorizeOwnership(ApplicationRequest $applicationRequest): void
+    {
+        if (auth()->check() && (int) $applicationRequest->user_id !== (int) auth()->id()) {
+            abort(403, 'Nemate dozvolu za pristup ovom zahtevu.');
+        }
     }
 }

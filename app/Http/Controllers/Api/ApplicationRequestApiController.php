@@ -10,7 +10,6 @@ use App\Models\ApplicationRequest;
 use App\Models\DocumentType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class ApplicationRequestApiController extends Controller
 {
@@ -51,7 +50,7 @@ class ApplicationRequestApiController extends Controller
         $applicationRequest = ApplicationRequest::create([
             'user_id' => $request->user()->id,
             'document_type_id' => $documentType->id,
-            'request_number' => $this->generateUniqueRequestNumber(),
+            'request_number' => ApplicationRequest::generateRequestNumber(),
             'identity_method' => $validated['identity_method']
                 ?? $request->session()->get('identity_method', 'password_otp'),
             'locale' => $validated['locale'] ?? ($request->user()->locale ?: app()->getLocale()),
@@ -114,8 +113,20 @@ class ApplicationRequestApiController extends Controller
         }
 
         if (array_key_exists('status', $validated)) {
-            $updates['status'] = $validated['status'];
-            if ($validated['status'] !== 'draft' && $applicationRequest->submitted_at === null) {
+            $newStatus = $validated['status'];
+            if ($newStatus !== $applicationRequest->status && ! $applicationRequest->canTransitionTo($newStatus)) {
+                $message = "Prelaz statusa iz '{$applicationRequest->status}' u '{$newStatus}' nije dozvoljen.";
+
+                return response()->json([
+                    'message' => $message,
+                    'errors' => [
+                        'status' => [$message],
+                    ],
+                ], 422);
+            }
+
+            $updates['status'] = $newStatus;
+            if ($newStatus !== 'draft' && $applicationRequest->submitted_at === null) {
                 $updates['submitted_at'] = now();
             }
         }
@@ -154,14 +165,5 @@ class ApplicationRequestApiController extends Controller
         }
 
         return null;
-    }
-
-    private function generateUniqueRequestNumber(): string
-    {
-        do {
-            $number = 'MUP-' . now()->format('Y') . '-' . strtoupper(Str::random(6));
-        } while (ApplicationRequest::where('request_number', $number)->exists());
-
-        return $number;
     }
 }

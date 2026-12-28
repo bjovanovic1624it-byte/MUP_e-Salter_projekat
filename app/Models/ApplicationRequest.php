@@ -7,10 +7,26 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class ApplicationRequest extends Model
 {
     use HasFactory;
+
+    /**
+     * Allowed status transitions for an application request lifecycle.
+     *
+     * @var array<string, list<string>>
+     */
+    public const ALLOWED_TRANSITIONS = [
+        'draft' => ['submitted', 'rejected'],
+        'submitted' => ['scheduled', 'paid', 'rejected'],
+        'scheduled' => ['paid', 'completed', 'rejected'],
+        'paid' => ['scheduled', 'completed', 'rejected'],
+        'completed' => [],
+        'rejected' => [],
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -71,5 +87,46 @@ class ApplicationRequest extends Model
     public function uploadedDocuments(): HasMany
     {
         return $this->hasMany(UploadedDocument::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $applicationRequest): void {
+            if (empty($applicationRequest->request_number)) {
+                $applicationRequest->request_number = self::generateRequestNumber();
+            }
+        });
+    }
+
+    public static function generateRequestNumber(): string
+    {
+        do {
+            $number = 'MUP-' . now()->format('Y') . '-' . strtoupper(Str::random(6));
+        } while (self::query()->where('request_number', $number)->exists());
+
+        return $number;
+    }
+
+    public function canTransitionTo(string $targetStatus): bool
+    {
+        $allowed = self::ALLOWED_TRANSITIONS[$this->status] ?? [];
+
+        return in_array($targetStatus, $allowed, true);
+    }
+
+    public function transitionTo(string $targetStatus): bool
+    {
+        if (! $this->canTransitionTo($targetStatus)) {
+            throw new InvalidArgumentException(
+                "Prelaz statusa iz '{$this->status}' u '{$targetStatus}' nije dozvoljen."
+            );
+        }
+
+        $attributes = ['status' => $targetStatus];
+        if ($targetStatus !== 'draft' && $this->submitted_at === null) {
+            $attributes['submitted_at'] = now();
+        }
+
+        return $this->update($attributes);
     }
 }
