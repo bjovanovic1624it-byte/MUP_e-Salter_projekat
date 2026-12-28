@@ -9,7 +9,6 @@ use App\Models\RequiredDocument;
 use App\Models\UploadedDocument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class UploadedDocumentController extends Controller
@@ -83,12 +82,12 @@ class UploadedDocumentController extends Controller
         if ($request->input('redirect_to') === 'request') {
             return redirect()
                 ->route('application-requests.show', $uploadedDocument->application_request_id)
-                ->with('success', 'Dokument "' . $uploadedDocument->original_name . '" je uspešno priložen uz zahtev.');
+                ->with('success', 'Dokument "'.$uploadedDocument->original_name.'" je uspešno priložen uz zahtev.');
         }
 
         return redirect()
             ->route('uploaded-documents.index')
-            ->with('success', 'Dokument "' . $uploadedDocument->original_name . '" je uspešno otpremljen.');
+            ->with('success', 'Dokument "'.$uploadedDocument->original_name.'" je uspešno otpremljen.');
     }
 
     public function show(Request $request, UploadedDocument $uploadedDocument): View

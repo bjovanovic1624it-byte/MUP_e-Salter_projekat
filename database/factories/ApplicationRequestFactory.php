@@ -14,7 +14,7 @@ class ApplicationRequestFactory extends Factory
         return [
             'user_id' => User::factory(),
             'document_type_id' => DocumentType::factory(),
-            'request_number' => 'MUP-' . now()->format('Y') . '-' . strtoupper(Str::random(8)),
+            'request_number' => 'MUP-'.now()->format('Y').'-'.strtoupper(Str::random(8)),
             'identity_method' => 'password_otp',
             'locale' => 'sr',
             'status' => 'submitted',

@@ -2,12 +2,13 @@
 
 namespace App\Http\Resources;
 
+use App\Models\ApplicationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
 
 /**
- * @mixin \App\Models\ApplicationRequest
+ * @mixin ApplicationRequest
  */
 class ApplicationRequestResource extends JsonResource
 {

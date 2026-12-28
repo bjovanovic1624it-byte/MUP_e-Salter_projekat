@@ -18,6 +18,7 @@ trait ParsesDmyDates
                 $parsed = Carbon::createFromFormat($fmt, $raw);
                 if ($parsed !== false) {
                     $this->merge([$field => $parsed->format('Y-m-d H:i:s')]);
+
                     return;
                 }
             } catch (\Throwable) {

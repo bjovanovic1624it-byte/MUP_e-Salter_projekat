@@ -60,7 +60,7 @@ class LoginController extends Controller
 
         $phone = $user->phone ?: '+381600000000';
         $maskedPhone = strlen($phone) > 4
-            ? str_repeat('*', max(strlen($phone) - 4, 2)) . substr($phone, -4)
+            ? str_repeat('*', max(strlen($phone) - 4, 2)).substr($phone, -4)
             : $phone;
 
         Log::info('SMS jednokratni PIN poslat korisniku.', [
@@ -113,7 +113,7 @@ class LoginController extends Controller
 
         $jmbg = $validated['jmbg'] ?: '2003998710045';
         $fullName = $validated['full_name'] ?: 'Gavrilo Đorđević';
-        $fallbackEmail = 'cert.' . $jmbg . '@eid.gov.rs';
+        $fallbackEmail = 'cert.'.$jmbg.'@eid.gov.rs';
 
         $user = User::query()
             ->where('jmbg', $jmbg)
@@ -128,7 +128,7 @@ class LoginController extends Controller
                 'phone' => '+381652223344',
                 'role' => 'citizen',
                 'locale' => $request->session()->get('locale', 'sr'),
-                'password' => 'cert-login-' . $jmbg,
+                'password' => 'cert-login-'.$jmbg,
                 'email_verified_at' => now(),
             ]);
         }
@@ -140,7 +140,7 @@ class LoginController extends Controller
 
         return redirect()
             ->route('application-requests.index')
-            ->with('success', 'Uspešna elektronska identifikacija kvalifikovanim elektronskim sertifikatom (' . $user->name . ').');
+            ->with('success', 'Uspešna elektronska identifikacija kvalifikovanim elektronskim sertifikatom ('.$user->name.').');
     }
 
     public function destroy(Request $request): RedirectResponse

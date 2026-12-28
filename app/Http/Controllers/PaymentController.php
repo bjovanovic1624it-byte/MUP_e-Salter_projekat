@@ -63,11 +63,11 @@ class PaymentController extends Controller
 
         $payment = Payment::create([
             'application_request_id' => $validated['application_request_id'],
-            'reference_number' => $validated['reference_number'] ?: ('97-' . now()->format('ymd') . '-' . strtoupper(Str::random(5))),
+            'reference_number' => $validated['reference_number'] ?: ('97-'.now()->format('ymd').'-'.strtoupper(Str::random(5))),
             'amount' => $validated['amount'],
             'method' => $validated['method'],
             'status' => $isCard ? 'paid' : 'pending',
-            'provider_reference' => $isCard ? ('PAY-' . strtoupper(Str::random(10))) : null,
+            'provider_reference' => $isCard ? ('PAY-'.strtoupper(Str::random(10))) : null,
             'paid_at' => $isCard ? now() : null,
         ]);
 

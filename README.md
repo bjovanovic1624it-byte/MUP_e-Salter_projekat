@@ -1,59 +1,195 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MUP e-Šalter — Sistem za elektronsko podnošenje zahteva za izdavanje ličnih dokumenata
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## 1. Kratak opis projekta
 
-## About Laravel
+**MUP e-Šalter** je web aplikacija razvijena u Laravel 12 okviru za elektronsko podnošenje zahteva građana za izdavanje ličnih dokumenata (pasoš, lična karta, vozačka dozvola, privremena vozačka dozvola, potvrda o mestu prebivališta i uverenje o državljanstvu Republike Srbije).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Aplikacija podržava tri kompletna slučaja upotrebe (detaljno opisana u [USECASE.md](USECASE.md)):
+- **UC01 (Referentni slučaj upotrebe):** Registracija građanina, email verifikacija, prijava lozinkom i jednokratnim SMS PIN kodom, podnošenje zahteva za izdavanje pasoša, zakazivanje termina u policijskoj stanici, online plaćanje republičke administrativne takse i pregled potvrde.
+- **UC02:** Promena jezika interfejsa (podrška za 18 jezika, uključujući srpski, ćirilicu, mađarski, engleski i dr.), podnošenje zahteva za ličnu kartu, izmena ličnih podataka u formularu, plaćanje i zakazivanje termina.
+- **UC03:** Elektronska identifikacija kvalifikovanim elektronskim sertifikatom, podnošenje zahteva za izdavanje prve vozačke dozvole, otpremanje 3 obavezna dokumenta, zakazivanje termina, plaćanje i informacija o fizičkom dolasku u MUP.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Pored web interfejsa, aplikacija sadrži i zaštićeni **REST API** za resurs `/api/application-requests` sa potpunom proverom autentifikacije, validacije i vlasništva nad zahtevima.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 2. Potrebni alati, verzije i zavisnosti
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- **PHP:** `^8.2` (sa ekstenzijama `pdo_mysql` / `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `json`)
+- **Composer:** `2.x`
+- **Baza podataka:** MariaDB / MySQL (npr. putem XAMPP-a) ili SQLite 3
+- **Git:** `2.x`
+- **Node.js i npm:** opciono (Node `18+` / `20+`) ukoliko želite lokalno bildovanje Vite/Tailwind resursa (glavni Blade layout takođe koristi Bootstrap 5.3 i Bootstrap Icons)
+- **Ključni PHP paketi (`composer.json`):**
+  - `laravel/framework: ^12.0`
+  - `pestphp/pest: ^3.8` i `pestphp/pest-plugin-laravel: ^3.2` (automatizovano testiranje)
+  - `laravel/pint: ^1.24` (provera stila koda)
+  - `laravel-shift/blueprint` (generisanje modela, migracija i kontrolera iz `draft.yaml`)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## 3. Postupak preuzimanja projekta
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+git clone https://github.com/bjovanovic1624it-byte/MUP_e-Salter_projekat.git
+cd MUP_e-Salter_projekat
+```
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## 4. Postupak instaliranja zavisnosti
 
-## Contributing
+Instalacija PHP zavisnosti putem Composer-a:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+composer install
+```
 
-## Code of Conduct
+*(Opciono)* Instalacija JavaScript/CSS zavisnosti:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+npm install
+```
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 5. Postupak konfigurisanja aplikacije i pripreme `.env` fajla
 
-## License
+1. Kopirajte primer konfiguracionog fajla:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+cp .env.example .env
+```
+*(Na Windows PowerShell-u: `Copy-Item .env.example .env`)*
+
+2. Generišite aplikacioni ključ:
+
+```bash
+php artisan key:generate
+```
+
+3. Otvorite `.env` i podesite konekciju ka bazi podataka:
+   - **Za MariaDB / MySQL (XAMPP podrazumevano):**
+     ```env
+     DB_CONNECTION=mariadb
+     DB_HOST=127.0.0.1
+     DB_PORT=3306
+     DB_DATABASE=laravel_git_projekat
+     DB_USERNAME=root
+     DB_PASSWORD=
+     ```
+     *(Potrebno je prethodno kreirati praznu bazu `laravel_git_projekat` u MariaDB/MySQL serveru.)*
+   - **Za SQLite (najbrže pokretanje bez eksternog servera baze):**
+     ```env
+     DB_CONNECTION=sqlite
+     ```
+     *(Kreirajte prazan fajl `database/database.sqlite` i uklonite/zakomentarišite `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.)*
+
+4. *(Opciono, za pregled otpremljenih dokumenata preko javnog diska)* Kreirajte simbolički link za storage:
+
+```bash
+php artisan storage:link
+```
+
+---
+
+## 6. Postupak pripreme baze podataka i unošenja inicijalnih podataka
+
+Pokrenite migracije i sve seedere (`UserSeeder`, `DocumentTypeSeeder`, `PoliceStationSeeder`, `ApplicationRequestSeeder`):
+
+```bash
+php artisan migrate --seed
+```
+
+Za potpuno resetovanje baze i ponovno punjenje početnim podacima:
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+---
+
+## 7. Postupak pripreme frontend resursa
+
+Glavni korisnički interfejs (`resources/views/layouts/app.blade.php`) koristi Bootstrap 5.3, Bootstrap Icons i Flatpickr, pa radi odmah nakon pokretanja aplikacije. Ukoliko želite da pripremite Vite bundle:
+
+```bash
+npm run build
+```
+
+Za razvojni režim sa automatskim osvežavanjem frontend resursa:
+
+```bash
+npm run dev
+```
+
+---
+
+## 8. Postupak pokretanja i zaustavljanja aplikacije
+
+Pokretanje ugrađenog Laravel razvojnog servera:
+
+```bash
+php artisan serve
+```
+
+Aplikacija će biti dostupna na adresi: `http://127.0.0.1:8000`
+
+Za **zaustavljanje** servera pritisnite `Ctrl + C` u terminalu u kojem je server pokrenut.
+
+---
+
+## 9. Podaci za prijavu demonstracionih korisnika
+
+Nakon izvršavanja `php artisan migrate --seed`, u bazi su dostupni sledeći verifikovani korisnici:
+
+| Uloga / Scenario | Ime i prezime | Email adresa | Lozinka | JMBG |
+|---|---|---|---|---|
+| UC01 (Pasoš) | Dejan Žarković | `dejan.zarkovic@example.com` | `password123` | `0101990710011` |
+| UC02 (Lična karta, HU) | Ema Kovaćs | `ema.kovacs@example.com` | `password123` | `1505992805012` |
+| UC03 (Vozačka dozvola) | Gavrilo Đorđević | `gavrilo.djordjevic@example.com` | `password123` | `2003998710045` |
+
+- **Prijava lozinkom i SMS OTP kodom (`/logins/create`):** nakon unosa email adrese i lozinke, aplikacija u statusnoj poruci (i u `storage/logs/laravel.log`) prikazuje generisani 6-cifreni demo PIN kod za potvrdu na `/otps/create`.
+- **Prijava kvalifikovanim sertifikatom (`/logins/certificate`):** izaberite ili unesite serijski broj sertifikata (npr. `CERT-RS-MUP-2026-0045`), potvrdite PIN checkbox i prijavite se direktno kao Gavrilo Đorđević.
+
+---
+
+## 10. Uputstvo za pokretanje automatizovanih testova i provere stila koda
+
+Testovi koriste izolovanu SQLite in-memory bazu definisanu u `phpunit.xml` i ne menjaju produkcionu/razvojnu bazu.
+
+- **Pokretanje svih testova:**
+  ```bash
+  php artisan test
+  ```
+- **Pokretanje pojedinačnog test fajla ili metode:**
+  ```bash
+  php artisan test tests/Unit/ApplicationRequestTest.php
+  php artisan test tests/Feature/PassportReferenceUseCaseTest.php
+  php artisan test tests/Feature/Http/Controllers/Api/ApplicationRequestApiControllerTest.php
+  php artisan test --filter=it_generates_unique_request_number_for_each_new_application_request
+  ```
+- **Provera stila koda (Laravel Pint u režimu bez izmena):**
+  ```bash
+  ./vendor/bin/pint --test
+  ```
+
+---
+
+## 11. Pregled REST API ruta (`/api/application-requests`)
+
+Sve REST API rute su zaštićene `auth` middleware-om (sesijska autentifikacija nakon prijave u aplikaciji) i proverom vlasništva:
+
+| HTTP metoda | Ruta | Kontroler i metoda | Opis |
+|---|---|---|---|
+| `GET` | `/api/application-requests` | `ApplicationRequestApiController@index` | Lista zahteva prijavljenog korisnika (JSON) |
+| `POST` | `/api/application-requests` | `ApplicationRequestApiController@store` | Kreiranje novog zahteva (`201 Created`) |
+| `GET` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@show` | Prikaz pojedinačnog zahteva (`200` / `403` / `404`) |
+| `PUT` / `PATCH` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@update` | Izmena zahteva i statusa (`200` / `403` / `404` / `422`) |
+| `DELETE` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@destroy` | Brisanje zahteva (`200` / `403` / `404`) |
+
+---
+
+## 12. Licenca
+
+Ovaj projekat je licenciran pod [MIT licencom](LICENSE).
