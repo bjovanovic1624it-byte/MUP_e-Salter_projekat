@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('required_documents', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('document_type_id');
+            $table->foreignId('document_type_id')->constrained()->cascadeOnDelete();
             $table->string('name', 150);
             $table->text('description')->nullable();
             $table->boolean('is_required')->default(true);

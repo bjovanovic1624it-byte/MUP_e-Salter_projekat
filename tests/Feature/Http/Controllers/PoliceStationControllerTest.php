@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\PoliceStation;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -12,17 +13,22 @@ final class PoliceStationControllerTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function crud_views_and_actions_work(): void
+    public function crud_views_and_actions_work_for_admin(): void
     {
-        $this->get(route('police-stations.index'))
+        $citizen = User::factory()->create(['role' => 'citizen']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($citizen)->get(route('police-stations.index'))
             ->assertOk()
             ->assertViewIs('police-stations.index');
 
-        $this->get(route('police-stations.create'))
+        $this->actingAs($citizen)->get(route('police-stations.create'))->assertForbidden();
+
+        $this->actingAs($admin)->get(route('police-stations.create'))
             ->assertOk()
             ->assertViewIs('police-stations.create');
 
-        $this->post(route('police-stations.store'), [
+        $this->actingAs($admin)->post(route('police-stations.store'), [
             'name' => 'PS Zemun',
             'address' => 'Glavna 10',
             'city' => 'Beograd',
@@ -31,15 +37,15 @@ final class PoliceStationControllerTest extends TestCase
 
         $station = PoliceStation::where('name', 'PS Zemun')->firstOrFail();
 
-        $this->get(route('police-stations.show', $station))
+        $this->actingAs($citizen)->get(route('police-stations.show', $station))
             ->assertOk()
             ->assertViewIs('police-stations.show');
 
-        $this->get(route('police-stations.edit', $station))
+        $this->actingAs($admin)->get(route('police-stations.edit', $station))
             ->assertOk()
             ->assertViewIs('police-stations.edit');
 
-        $this->put(route('police-stations.update', $station), [
+        $this->actingAs($admin)->put(route('police-stations.update', $station), [
             'name' => 'PS Zemun Centar',
             'address' => 'Glavna 12',
             'city' => 'Beograd',
@@ -48,7 +54,7 @@ final class PoliceStationControllerTest extends TestCase
 
         $this->assertSame('PS Zemun Centar', $station->fresh()->name);
 
-        $this->delete(route('police-stations.destroy', $station))
+        $this->actingAs($admin)->delete(route('police-stations.destroy', $station))
             ->assertRedirect(route('police-stations.index'));
 
         $this->assertModelMissing($station);

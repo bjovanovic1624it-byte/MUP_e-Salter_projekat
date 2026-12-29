@@ -27,12 +27,14 @@ class ApplicationRequestApiController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $applicationRequests = ApplicationRequest::with(self::RELATIONS)
-            ->where('user_id', $request->user()->id)
-            ->latest('id')
-            ->get();
+        $user = $request->user();
 
-        return ApplicationRequestResource::collection($applicationRequests)
+        $query = ApplicationRequest::with(self::RELATIONS)->latest('id');
+        if (! $user->isAdmin()) {
+            $query->where('user_id', $user->id);
+        }
+
+        return ApplicationRequestResource::collection($query->get())
             ->response()
             ->setStatusCode(200);
     }
@@ -51,8 +53,7 @@ class ApplicationRequestApiController extends Controller
             'user_id' => $request->user()->id,
             'document_type_id' => $documentType->id,
             'request_number' => ApplicationRequest::generateRequestNumber(),
-            'identity_method' => $validated['identity_method']
-                ?? $request->session()->get('identity_method', 'password_otp'),
+            'identity_method' => $validated['identity_method'] ?? 'api_token',
             'locale' => $validated['locale'] ?? ($request->user()->locale ?: app()->getLocale()),
             'status' => $status,
             'applicant_data' => $validated['applicant_data'] ?? [],
@@ -73,9 +74,7 @@ class ApplicationRequestApiController extends Controller
 
     public function show(Request $request, ApplicationRequest $applicationRequest): JsonResponse
     {
-        if ($forbidden = $this->denyIfNotOwner($request, $applicationRequest)) {
-            return $forbidden;
-        }
+        $this->authorize('view', $applicationRequest);
 
         $applicationRequest->load(self::RELATIONS);
 
@@ -145,25 +144,12 @@ class ApplicationRequestApiController extends Controller
 
     public function destroy(Request $request, ApplicationRequest $applicationRequest): JsonResponse
     {
-        if ($forbidden = $this->denyIfNotOwner($request, $applicationRequest)) {
-            return $forbidden;
-        }
+        $this->authorize('delete', $applicationRequest);
 
         $applicationRequest->delete();
 
         return response()->json([
             'message' => 'Zahtev je uspešno obrisan.',
         ], 200);
-    }
-
-    private function denyIfNotOwner(Request $request, ApplicationRequest $applicationRequest): ?JsonResponse
-    {
-        if ((int) $applicationRequest->user_id !== (int) $request->user()->id) {
-            return response()->json([
-                'message' => 'Nemate dozvolu za pristup ovom zahtevu.',
-            ], 403);
-        }
-
-        return null;
     }
 }

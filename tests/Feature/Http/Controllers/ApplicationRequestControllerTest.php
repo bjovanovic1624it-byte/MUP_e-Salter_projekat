@@ -15,6 +15,17 @@ final class ApplicationRequestControllerTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
+    public function guests_are_redirected_to_login(): void
+    {
+        $applicationRequest = ApplicationRequest::factory()->create();
+
+        $this->get(route('application-requests.index'))->assertRedirect(route('logins.create'));
+        $this->get(route('application-requests.create'))->assertRedirect(route('logins.create'));
+        $this->post(route('application-requests.store'), [])->assertRedirect(route('logins.create'));
+        $this->get(route('application-requests.show', $applicationRequest))->assertRedirect(route('logins.create'));
+    }
+
+    #[Test]
     public function index_displays_view(): void
     {
         $user = User::factory()->create();
@@ -30,7 +41,10 @@ final class ApplicationRequestControllerTest extends TestCase
     #[Test]
     public function create_displays_view(): void
     {
-        $this->get(route('application-requests.create'))
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('application-requests.create'))
             ->assertOk()
             ->assertViewIs('application-requests.create');
     }
@@ -50,6 +64,21 @@ final class ApplicationRequestControllerTest extends TestCase
         $applicationRequest = ApplicationRequest::where('user_id', $user->id)->firstOrFail();
         $this->assertSame('Dejan Žarković', $applicationRequest->applicant_data['full_name']);
         $response->assertRedirect(route('appointments.create', ['application_request_id' => $applicationRequest->id]));
+    }
+
+    #[Test]
+    public function client_cannot_set_paid_status_directly(): void
+    {
+        DocumentType::ensureDefaultsExist();
+        $user = User::factory()->create();
+        $passport = DocumentType::where('slug', 'pasos')->firstOrFail();
+
+        $this->actingAs($user)
+            ->post(route('application-requests.store'), [
+                'document_type_id' => $passport->id,
+                'status' => 'paid',
+            ])
+            ->assertSessionHasErrors('status');
     }
 
     #[Test]
@@ -113,24 +142,25 @@ final class ApplicationRequestControllerTest extends TestCase
     #[Test]
     public function show_edit_update_and_destroy_work(): void
     {
-        $applicationRequest = ApplicationRequest::factory()->create();
+        $user = User::factory()->create();
+        $applicationRequest = ApplicationRequest::factory()->create(['user_id' => $user->id, 'status' => 'draft']);
 
-        $this->get(route('application-requests.show', $applicationRequest))
+        $this->actingAs($user)->get(route('application-requests.show', $applicationRequest))
             ->assertOk()
             ->assertViewIs('application-requests.show');
 
-        $this->get(route('application-requests.edit', $applicationRequest))
+        $this->actingAs($user)->get(route('application-requests.edit', $applicationRequest))
             ->assertOk()
             ->assertViewIs('application-requests.edit');
 
-        $this->put(route('application-requests.update', $applicationRequest), [
+        $this->actingAs($user)->put(route('application-requests.update', $applicationRequest), [
             'applicant_data' => json_encode(['last_name' => 'Kovács', 'full_name' => 'Ema Kovács']),
             'status' => 'submitted',
         ])->assertRedirect(route('application-requests.show', $applicationRequest));
 
         $this->assertSame('Kovács', $applicationRequest->fresh()->applicant_data['last_name']);
 
-        $this->delete(route('application-requests.destroy', $applicationRequest))
+        $this->actingAs($user)->delete(route('application-requests.destroy', $applicationRequest))
             ->assertRedirect(route('application-requests.index'));
 
         $this->assertModelMissing($applicationRequest);

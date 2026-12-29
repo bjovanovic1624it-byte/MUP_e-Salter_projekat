@@ -6,6 +6,7 @@ use App\Models\ApplicationRequest;
 use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -28,11 +29,50 @@ final class ApplicationRequestApiControllerTest extends TestCase
     }
 
     #[Test]
-    public function index_returns_only_authenticated_users_requests(): void
+    public function sanctum_login_issues_bearer_token_and_logout_revokes_it(): void
     {
         DocumentType::ensureDefaultsExist();
-        $user = User::factory()->create();
-        $otherUser = User::factory()->create();
+        $user = User::factory()->create([
+            'password' => 'secret123',
+            'email_verified_at' => now(),
+        ]);
+
+        ApplicationRequest::factory()->create([
+            'user_id' => $user->id,
+            'request_number' => 'MUP-2026-TOKEN1',
+        ]);
+
+        $loginResponse = $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'secret123',
+            'device_name' => 'postman-test',
+        ]);
+
+        $loginResponse->assertStatus(200)
+            ->assertJsonStructure(['token_type', 'token', 'user' => ['id', 'email', 'role']]);
+
+        $token = $loginResponse->json('token');
+
+        $this->withToken($token)
+            ->getJson('/api/application-requests')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.request_number', 'MUP-2026-TOKEN1');
+
+        $this->withToken($token)
+            ->postJson('/api/logout')
+            ->assertStatus(200);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    #[Test]
+    public function index_returns_only_authenticated_users_requests_or_all_for_admin(): void
+    {
+        DocumentType::ensureDefaultsExist();
+        $user = User::factory()->create(['role' => 'citizen']);
+        $otherUser = User::factory()->create(['role' => 'citizen']);
+        $admin = User::factory()->create(['role' => 'admin']);
 
         $ownOlder = ApplicationRequest::factory()->create([
             'user_id' => $user->id,
@@ -47,13 +87,19 @@ final class ApplicationRequestApiControllerTest extends TestCase
             'request_number' => 'MUP-2026-OTHER1',
         ]);
 
-        $response = $this->actingAs($user)->getJson('/api/application-requests');
+        Sanctum::actingAs($user);
+        $response = $this->getJson('/api/application-requests');
 
         $response->assertStatus(200)
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $ownNewer->id)
             ->assertJsonPath('data.1.id', $ownOlder->id)
             ->assertJsonMissing(['request_number' => 'MUP-2026-OTHER1']);
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/application-requests')
+            ->assertStatus(200)
+            ->assertJsonCount(3, 'data');
     }
 
     #[Test]
@@ -63,7 +109,8 @@ final class ApplicationRequestApiControllerTest extends TestCase
         $user = User::factory()->create(['locale' => 'sr']);
         $passport = DocumentType::where('slug', 'pasos')->firstOrFail();
 
-        $response = $this->actingAs($user)->postJson('/api/application-requests', [
+        Sanctum::actingAs($user);
+        $response = $this->postJson('/api/application-requests', [
             'document_type_id' => $passport->id,
             'identity_method' => 'password_otp',
             'status' => 'submitted',
@@ -87,10 +134,10 @@ final class ApplicationRequestApiControllerTest extends TestCase
             'status' => 'submitted',
         ]);
 
-        // Validation error (422)
-        $this->actingAs($user)->postJson('/api/application-requests', [
+        // Validation error (422) including disallowed client status 'paid'
+        $this->postJson('/api/application-requests', [
             'document_type_id' => 999999,
-            'status' => 'invalid_status',
+            'status' => 'paid',
             'applicant_data' => 'not-valid-json',
         ])->assertStatus(422)
             ->assertJsonValidationErrors(['document_type_id', 'status', 'applicant_data']);
@@ -103,7 +150,8 @@ final class ApplicationRequestApiControllerTest extends TestCase
         $user = User::factory()->create();
         $driverLicense = DocumentType::where('slug', 'vozacka-dozvola')->firstOrFail();
 
-        $response = $this->actingAs($user)->postJson('/api/application-requests', [
+        Sanctum::actingAs($user);
+        $response = $this->postJson('/api/application-requests', [
             'document_type_id' => $driverLicense->id,
             'identity_method' => 'certificate',
             'status' => 'draft',
@@ -123,18 +171,18 @@ final class ApplicationRequestApiControllerTest extends TestCase
         $otherUser = User::factory()->create();
         $applicationRequest = ApplicationRequest::factory()->create(['user_id' => $owner->id]);
 
-        $this->actingAs($owner)
-            ->getJson("/api/application-requests/{$applicationRequest->id}")
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/application-requests/{$applicationRequest->id}")
             ->assertStatus(200)
             ->assertJsonPath('data.id', $applicationRequest->id)
             ->assertJsonPath('data.request_number', $applicationRequest->request_number);
 
-        $this->actingAs($otherUser)
-            ->getJson("/api/application-requests/{$applicationRequest->id}")
+        Sanctum::actingAs($otherUser);
+        $this->getJson("/api/application-requests/{$applicationRequest->id}")
             ->assertStatus(403);
 
-        $this->actingAs($owner)
-            ->getJson('/api/application-requests/999999')
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/application-requests/999999')
             ->assertStatus(404);
     }
 
@@ -156,46 +204,33 @@ final class ApplicationRequestApiControllerTest extends TestCase
         ]);
 
         // 403 for another user
-        $this->actingAs($otherUser)
-            ->putJson("/api/application-requests/{$applicationRequest->id}", [
-                'status' => 'submitted',
-            ])
-            ->assertStatus(403);
+        Sanctum::actingAs($otherUser);
+        $this->putJson("/api/application-requests/{$applicationRequest->id}", [
+            'status' => 'submitted',
+        ])->assertStatus(403);
 
         // 404 for nonexistent
-        $this->actingAs($owner)
-            ->patchJson('/api/application-requests/999999', [
-                'status' => 'submitted',
-            ])
-            ->assertStatus(404);
+        Sanctum::actingAs($owner);
+        $this->patchJson('/api/application-requests/999999', [
+            'status' => 'submitted',
+        ])->assertStatus(404);
 
-        // 422 for invalid payload
-        $this->actingAs($owner)
-            ->patchJson("/api/application-requests/{$applicationRequest->id}", [
-                'status' => 'unknown',
-            ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['status']);
-
-        // 422 for disallowed status transition (draft -> paid)
-        $this->actingAs($owner)
-            ->patchJson("/api/application-requests/{$applicationRequest->id}", [
-                'status' => 'paid',
-            ])
-            ->assertStatus(422)
+        // 422 for client attempting to set paid directly
+        $this->patchJson("/api/application-requests/{$applicationRequest->id}", [
+            'status' => 'paid',
+        ])->assertStatus(422)
             ->assertJsonValidationErrors(['status']);
 
         // 200 PATCH update by owner
-        $response = $this->actingAs($owner)
-            ->patchJson("/api/application-requests/{$applicationRequest->id}", [
-                'document_type_id' => $passport->id,
-                'status' => 'submitted',
-                'locale' => 'hu',
-                'applicant_data' => [
-                    'full_name' => 'Ema Kovács',
-                    'last_name' => 'Kovács',
-                ],
-            ]);
+        $response = $this->patchJson("/api/application-requests/{$applicationRequest->id}", [
+            'document_type_id' => $passport->id,
+            'status' => 'submitted',
+            'locale' => 'hu',
+            'applicant_data' => [
+                'full_name' => 'Ema Kovács',
+                'last_name' => 'Kovács',
+            ],
+        ]);
 
         $response->assertStatus(200)
             ->assertJsonPath('data.status', 'submitted')
@@ -214,18 +249,17 @@ final class ApplicationRequestApiControllerTest extends TestCase
         $otherUser = User::factory()->create();
         $applicationRequest = ApplicationRequest::factory()->create(['user_id' => $owner->id]);
 
-        $this->actingAs($otherUser)
-            ->deleteJson("/api/application-requests/{$applicationRequest->id}")
+        Sanctum::actingAs($otherUser);
+        $this->deleteJson("/api/application-requests/{$applicationRequest->id}")
             ->assertStatus(403);
 
         $this->assertModelExists($applicationRequest);
 
-        $this->actingAs($owner)
-            ->deleteJson('/api/application-requests/999999')
+        Sanctum::actingAs($owner);
+        $this->deleteJson('/api/application-requests/999999')
             ->assertStatus(404);
 
-        $this->actingAs($owner)
-            ->deleteJson("/api/application-requests/{$applicationRequest->id}")
+        $this->deleteJson("/api/application-requests/{$applicationRequest->id}")
             ->assertStatus(200)
             ->assertJsonStructure(['message']);
 

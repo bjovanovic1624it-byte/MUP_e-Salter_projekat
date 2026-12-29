@@ -15,11 +15,12 @@ class UploadedDocumentController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
         $query = UploadedDocument::with(['applicationRequest.documentType', 'requiredDocument'])
             ->latest('id');
 
-        if (auth()->check()) {
-            $query->whereHas('applicationRequest', fn ($q) => $q->where('user_id', auth()->id()));
+        if (! $user->isAdmin()) {
+            $query->whereHas('applicationRequest', fn ($q) => $q->where('user_id', $user->id));
         }
 
         return view('uploaded-documents.index', [
@@ -29,8 +30,15 @@ class UploadedDocumentController extends Controller
 
     public function create(Request $request): View
     {
+        $user = $request->user();
+
+        if ($request->filled('application_request_id')) {
+            $targetRequest = ApplicationRequest::findOrFail((int) $request->query('application_request_id'));
+            $this->authorize('create', [UploadedDocument::class, $targetRequest]);
+        }
+
         $applicationRequests = ApplicationRequest::with(['documentType.requiredDocuments', 'uploadedDocuments'])
-            ->when(auth()->check(), fn ($q) => $q->where('user_id', auth()->id()))
+            ->when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
             ->latest('id')
             ->get();
 
@@ -53,6 +61,9 @@ class UploadedDocumentController extends Controller
     {
         $validated = $request->validated();
 
+        $appRequest = ApplicationRequest::findOrFail($validated['application_request_id']);
+        $this->authorize('create', [UploadedDocument::class, $appRequest]);
+
         $filePath = $validated['file_path'] ?? null;
         $originalName = $validated['original_name'] ?? null;
         $mimeType = $validated['mime_type'] ?? null;
@@ -71,7 +82,7 @@ class UploadedDocumentController extends Controller
         }
 
         $uploadedDocument = UploadedDocument::create([
-            'application_request_id' => $validated['application_request_id'],
+            'application_request_id' => $appRequest->id,
             'required_document_id' => $validated['required_document_id'] ?? null,
             'file_path' => $filePath,
             'original_name' => $originalName ?: basename($filePath),
@@ -93,6 +104,7 @@ class UploadedDocumentController extends Controller
     public function show(Request $request, UploadedDocument $uploadedDocument): View
     {
         $uploadedDocument->load(['applicationRequest.documentType', 'requiredDocument']);
+        $this->authorize('view', $uploadedDocument);
 
         return view('uploaded-documents.show', [
             'uploadedDocument' => $uploadedDocument,
@@ -102,6 +114,7 @@ class UploadedDocumentController extends Controller
     public function edit(Request $request, UploadedDocument $uploadedDocument): View
     {
         $uploadedDocument->load(['applicationRequest.documentType', 'requiredDocument']);
+        $this->authorize('update', $uploadedDocument);
 
         return view('uploaded-documents.edit', [
             'uploadedDocument' => $uploadedDocument,
@@ -110,6 +123,9 @@ class UploadedDocumentController extends Controller
 
     public function update(UploadedDocumentUpdateRequest $request, UploadedDocument $uploadedDocument): RedirectResponse
     {
+        $uploadedDocument->load('applicationRequest');
+        $this->authorize('update', $uploadedDocument);
+
         $uploadedDocument->update($request->validated());
 
         return redirect()
@@ -119,6 +135,9 @@ class UploadedDocumentController extends Controller
 
     public function destroy(Request $request, UploadedDocument $uploadedDocument): RedirectResponse
     {
+        $uploadedDocument->load('applicationRequest');
+        $this->authorize('delete', $uploadedDocument);
+
         $appReqId = $uploadedDocument->application_request_id;
         $uploadedDocument->delete();
 

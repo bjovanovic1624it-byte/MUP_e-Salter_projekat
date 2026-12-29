@@ -145,9 +145,10 @@ Nakon izvršavanja `php artisan migrate --seed`, u bazi su dostupni sledeći ver
 
 | Uloga / Scenario | Ime i prezime | Email adresa | Lozinka | JMBG |
 |---|---|---|---|---|
-| UC01 (Pasoš) | Dejan Žarković | `dejan.zarkovic@example.com` | `password123` | `0101990710011` |
-| UC02 (Lična karta, HU) | Ema Kovaćs | `ema.kovacs@example.com` | `password123` | `1505992805012` |
-| UC03 (Vozačka dozvola) | Gavrilo Đorđević | `gavrilo.djordjevic@example.com` | `password123` | `2003998710045` |
+| UC01 (`citizen`, Pasoš) | Dejan Žarković | `dejan.zarkovic@example.com` | `password123` | `0101990710011` |
+| UC02 (`citizen`, Lična karta, HU) | Ema Kovaćs | `ema.kovacs@example.com` | `password123` | `1505992805012` |
+| UC03 (`citizen`, Vozačka dozvola) | Gavrilo Đorđević | `gavrilo.djordjevic@example.com` | `password123` | `2003998710045` |
+| Administrator (`admin`) | MUP Administrator | `admin@mup.gov.rs` | `admin12345` | `0000000000001` |
 
 - **Prijava lozinkom i SMS OTP kodom (`/logins/create`):** nakon unosa email adrese i lozinke, aplikacija u statusnoj poruci (i u `storage/logs/laravel.log`) prikazuje generisani 6-cifreni demo PIN kod za potvrdu na `/otps/create`.
 - **Prijava kvalifikovanim sertifikatom (`/logins/certificate`):** izaberite ili unesite serijski broj sertifikata (npr. `CERT-RS-MUP-2026-0045`), potvrdite PIN checkbox i prijavite se direktno kao Gavrilo Đorđević.
@@ -176,17 +177,35 @@ Testovi koriste izolovanu SQLite in-memory bazu definisanu u `phpunit.xml` i ne 
 
 ---
 
-## 11. Pregled REST API ruta (`/api/application-requests`)
+## 11. Pregled REST API ruta (`Laravel Sanctum` + `/api/application-requests`)
 
-Sve REST API rute su zaštićene `auth` middleware-om (sesijska autentifikacija nakon prijave u aplikaciji) i proverom vlasništva:
+REST API koristi **Laravel Sanctum** (`auth:sanctum` Bearer token autentifikaciju) i proveru vlasništva / administratorske uloge putem `ApplicationRequestPolicy`:
 
 | HTTP metoda | Ruta | Kontroler i metoda | Opis |
 |---|---|---|---|
-| `GET` | `/api/application-requests` | `ApplicationRequestApiController@index` | Lista zahteva prijavljenog korisnika (JSON) |
-| `POST` | `/api/application-requests` | `ApplicationRequestApiController@store` | Kreiranje novog zahteva (`201 Created`) |
+| `POST` | `/api/login` | `AuthApiController@login` | Izdaje Sanctum Bearer token za verifikovanog korisnika (`throttle:5,1`) |
+| `POST` | `/api/logout` | `AuthApiController@logout` | Poništava trenutni Sanctum token (`auth:sanctum`) |
+| `GET` | `/api/user` | Closure | Vraća podatke trenutno prijavljenog API korisnika |
+| `GET` | `/api/application-requests` | `ApplicationRequestApiController@index` | Lista zahteva prijavljenog korisnika (ili svih za admina) |
+| `POST` | `/api/application-requests` | `ApplicationRequestApiController@store` | Kreiranje novog zahteva (`201 Created`, status `draft` ili `submitted`) |
 | `GET` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@show` | Prikaz pojedinačnog zahteva (`200` / `403` / `404`) |
-| `PUT` / `PATCH` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@update` | Izmena zahteva i statusa (`200` / `403` / `404` / `422`) |
+| `PUT` / `PATCH` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@update` | Izmena zahteva (`200` / `403` / `404` / `422`) |
 | `DELETE` | `/api/application-requests/{application_request}` | `ApplicationRequestApiController@destroy` | Brisanje zahteva (`200` / `403` / `404`) |
+
+Primer prijave i poziva iz Postman-a ili `curl`-a:
+
+```bash
+# 1. Dobijanje Bearer tokena
+curl -X POST http://127.0.0.1:8000/api/login \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dejan.zarkovic@example.com","password":"password123"}'
+
+# 2. Pristup zahtevima sa Bearer tokenom
+curl http://127.0.0.1:8000/api/application-requests \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <DOB_TOKEN>"
+```
 
 ---
 

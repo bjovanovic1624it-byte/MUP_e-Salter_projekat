@@ -32,7 +32,7 @@ trait ParsesApiApplicantData
             'document_type_id.required' => 'Izaberite vrstu dokumenta.',
             'document_type_id.integer' => 'ID vrste dokumenta mora biti ceo broj.',
             'document_type_id.exists' => 'Izabrana vrsta dokumenta ne postoji.',
-            'identity_method.in' => 'Način identifikacije mora biti password_otp ili certificate.',
+            'identity_method.in' => 'Način identifikacije mora biti password_otp, certificate ili api_token.',
             'status.required' => 'Status zahteva je obavezan.',
             'status.in' => 'Status zahteva nije validan.',
             'applicant_data.array' => 'Podaci podnosioca moraju biti prosleđeni kao JSON objekat.',
