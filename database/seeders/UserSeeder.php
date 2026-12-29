@@ -47,5 +47,18 @@ class UserSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
+
+        User::updateOrCreate(
+            ['email' => 'admin@mup.gov.rs'],
+            [
+                'name' => 'MUP Administrator',
+                'jmbg' => '0000000000001',
+                'phone' => '+381113062000',
+                'role' => 'admin',
+                'locale' => 'sr',
+                'password' => 'admin12345',
+                'email_verified_at' => now(),
+            ]
+        );
     }
 }

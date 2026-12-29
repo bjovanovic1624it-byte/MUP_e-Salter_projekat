@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('application_requests', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id');
-            $table->foreignId('document_type_id');
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('document_type_id')->constrained()->cascadeOnDelete();
             $table->string('request_number', 40)->unique();
             $table->string('status', 30)->default('draft');
             $table->json('applicant_data')->nullable();

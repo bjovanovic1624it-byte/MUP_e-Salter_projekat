@@ -15,10 +15,11 @@ class PaymentController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
         $query = Payment::with('applicationRequest.documentType')->latest('id');
 
-        if (auth()->check()) {
-            $query->whereHas('applicationRequest', fn ($q) => $q->where('user_id', auth()->id()));
+        if (! $user->isAdmin()) {
+            $query->whereHas('applicationRequest', fn ($q) => $q->where('user_id', $user->id));
         }
 
         return view('payments.index', [
@@ -28,15 +29,22 @@ class PaymentController extends Controller
 
     public function create(Request $request): View
     {
+        $user = $request->user();
+
         $applicationRequests = ApplicationRequest::with('documentType')
-            ->when(auth()->check(), fn ($query) => $query->where('user_id', auth()->id()))
+            ->when(! $user->isAdmin(), fn ($query) => $query->where('user_id', $user->id))
             ->doesntHave('payment')
             ->latest('id')
             ->get();
 
-        $applicationRequest = $request->filled('application_request_id')
-            ? ApplicationRequest::with('documentType')->find($request->query('application_request_id'))
-            : $applicationRequests->first();
+        $applicationRequest = null;
+        if ($request->filled('application_request_id')) {
+            $applicationRequest = ApplicationRequest::with('documentType')
+                ->findOrFail((int) $request->query('application_request_id'));
+            $this->authorize('create', [Payment::class, $applicationRequest]);
+        } else {
+            $applicationRequest = $applicationRequests->first();
+        }
 
         return view('payments.create', [
             'applicationRequest' => $applicationRequest,
@@ -47,6 +55,17 @@ class PaymentController extends Controller
     public function store(PaymentStoreRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+
+        $appRequest = ApplicationRequest::with(['documentType', 'appointment', 'payment'])
+            ->findOrFail($validated['application_request_id']);
+
+        $this->authorize('create', [Payment::class, $appRequest]);
+
+        if ($appRequest->payment && $appRequest->payment->status === 'paid') {
+            return redirect()
+                ->route('application-requests.show', $appRequest)
+                ->with('warning', 'Taksa za ovaj zahtev je već plaćena.');
+        }
 
         if ($validated['method'] === 'card') {
             $cardNumber = preg_replace('/\D+/', '', (string) ($validated['card_number'] ?? ''));
@@ -59,12 +78,17 @@ class PaymentController extends Controller
             }
         }
 
+        $authoritativeAmount = (float) $appRequest->fee_amount > 0
+            ? $appRequest->fee_amount
+            : (optional($appRequest->documentType)->fee ?? 0);
+
         $isCard = $validated['method'] === 'card';
 
         $payment = Payment::create([
-            'application_request_id' => $validated['application_request_id'],
-            'reference_number' => $validated['reference_number'] ?: ('97-'.now()->format('ymd').'-'.strtoupper(Str::random(5))),
-            'amount' => $validated['amount'],
+            'application_request_id' => $appRequest->id,
+            'reference_number' => ($validated['reference_number'] ?? null)
+                ?: ('97-'.now()->format('ymd').'-'.strtoupper(Str::random(5))),
+            'amount' => $authoritativeAmount,
             'method' => $validated['method'],
             'status' => $isCard ? 'paid' : 'pending',
             'provider_reference' => $isCard ? ('PAY-'.strtoupper(Str::random(10))) : null,
@@ -72,12 +96,9 @@ class PaymentController extends Controller
         ]);
 
         if ($isCard) {
-            $appRequest = ApplicationRequest::with('appointment')->find($payment->application_request_id);
-            if ($appRequest) {
-                $appRequest->update(['status' => 'paid']);
-            }
+            $appRequest->update(['status' => 'paid']);
 
-            if ($appRequest && ! $appRequest->appointment) {
+            if (! $appRequest->appointment) {
                 return redirect()
                     ->route('appointments.create', ['application_request_id' => $appRequest->id])
                     ->with('success', 'Uplata takse je uspešno evidentirana (Plaćena). Sada izaberite policijsku stanicu i slobodan termin.');
@@ -96,6 +117,7 @@ class PaymentController extends Controller
     public function show(Request $request, Payment $payment): View
     {
         $payment->load('applicationRequest.documentType');
+        $this->authorize('view', $payment);
 
         return view('payments.show', [
             'payment' => $payment,
@@ -105,6 +127,7 @@ class PaymentController extends Controller
     public function edit(Request $request, Payment $payment): View
     {
         $payment->load('applicationRequest.documentType');
+        $this->authorize('update', $payment);
 
         return view('payments.edit', [
             'payment' => $payment,
@@ -113,6 +136,9 @@ class PaymentController extends Controller
 
     public function update(PaymentUpdateRequest $request, Payment $payment): RedirectResponse
     {
+        $payment->load('applicationRequest');
+        $this->authorize('update', $payment);
+
         $validated = $request->validated();
 
         $payment->update([
@@ -137,6 +163,9 @@ class PaymentController extends Controller
 
     public function destroy(Request $request, Payment $payment): RedirectResponse
     {
+        $payment->load('applicationRequest');
+        $this->authorize('delete', $payment);
+
         $payment->delete();
 
         return redirect()

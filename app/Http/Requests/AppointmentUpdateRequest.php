@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ParsesDmyDates;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class AppointmentUpdateRequest extends FormRequest
 {
@@ -21,10 +22,30 @@ class AppointmentUpdateRequest extends FormRequest
 
     public function rules(): array
     {
+        $appointment = $this->route('appointment');
+
+        $appointmentAtRules = ['required', 'date'];
+        if ($this->input('status') !== 'cancelled') {
+            $appointmentAtRules[] = Rule::unique('appointments', 'appointment_at')
+                ->where(
+                    fn ($query) => $query
+                        ->where('police_station_id', $this->input('police_station_id'))
+                        ->where('status', '!=', 'cancelled')
+                )
+                ->ignore($appointment?->id);
+        }
+
         return [
             'police_station_id' => ['required', 'integer', 'exists:police_stations,id'],
-            'appointment_at' => ['required', 'date'],
-            'status' => ['nullable', 'string', 'max:30'],
+            'appointment_at' => $appointmentAtRules,
+            'status' => ['nullable', 'string', 'in:booked,rescheduled,completed,cancelled', 'max:30'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'appointment_at.unique' => 'Izabrani termin u ovoj policijskoj stanici je već zauzet. Molimo izaberite drugo vreme.',
         ];
     }
 }

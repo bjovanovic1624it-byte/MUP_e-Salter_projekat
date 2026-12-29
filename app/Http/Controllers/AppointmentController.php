@@ -15,25 +15,31 @@ class AppointmentController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         $query = Appointment::with(['applicationRequest.documentType', 'applicationRequest.payment', 'policeStation'])
             ->latest('id');
 
-        if (auth()->check()) {
-            $query->whereHas('applicationRequest', function ($subQuery) {
-                $subQuery->where('user_id', auth()->id());
+        if (! $user->isAdmin()) {
+            $query->whereHas('applicationRequest', function ($subQuery) use ($user) {
+                $subQuery->where('user_id', $user->id);
             });
         }
 
-        $appointments = $query->get();
-
         return view('appointments.index', [
-            'appointments' => $appointments,
+            'appointments' => $query->get(),
         ]);
     }
 
     public function create(Request $request): View
     {
         PoliceStation::ensureDefaultsExist();
+
+        $user = $request->user();
+        if ($request->filled('application_request_id')) {
+            $targetRequest = ApplicationRequest::findOrFail((int) $request->query('application_request_id'));
+            $this->authorize('create', [Appointment::class, $targetRequest]);
+        }
 
         $policeStations = PoliceStation::query()
             ->where('is_active', true)
@@ -42,7 +48,7 @@ class AppointmentController extends Controller
             ->get();
 
         $applicationRequests = ApplicationRequest::with('documentType')
-            ->when(auth()->check(), fn ($query) => $query->where('user_id', auth()->id()))
+            ->when(! $user->isAdmin(), fn ($query) => $query->where('user_id', $user->id))
             ->doesntHave('appointment')
             ->latest('id')
             ->get();
@@ -57,15 +63,17 @@ class AppointmentController extends Controller
     {
         $validated = $request->validated();
 
+        $appRequest = ApplicationRequest::findOrFail($validated['application_request_id']);
+        $this->authorize('create', [Appointment::class, $appRequest]);
+
         $appointment = Appointment::create([
-            'application_request_id' => $validated['application_request_id'],
+            'application_request_id' => $appRequest->id,
             'police_station_id' => $validated['police_station_id'],
             'appointment_at' => $validated['appointment_at'],
             'status' => 'booked',
         ]);
 
-        $appRequest = ApplicationRequest::find($appointment->application_request_id);
-        if ($appRequest && ! in_array($appRequest->status, ['paid', 'completed'], true)) {
+        if (! in_array($appRequest->status, ['paid', 'completed'], true)) {
             $appRequest->update(['status' => 'scheduled']);
         }
 
@@ -77,6 +85,7 @@ class AppointmentController extends Controller
     public function show(Request $request, Appointment $appointment): View
     {
         $appointment->load(['applicationRequest.documentType', 'applicationRequest.payment', 'policeStation']);
+        $this->authorize('view', $appointment);
 
         return view('appointments.show', [
             'appointment' => $appointment,
@@ -85,6 +94,9 @@ class AppointmentController extends Controller
 
     public function edit(Request $request, Appointment $appointment): View
     {
+        $appointment->load('applicationRequest.documentType', 'policeStation');
+        $this->authorize('update', $appointment);
+
         PoliceStation::ensureDefaultsExist();
 
         $policeStations = PoliceStation::query()
@@ -92,8 +104,6 @@ class AppointmentController extends Controller
             ->orderBy('city')
             ->orderBy('name')
             ->get();
-
-        $appointment->load('applicationRequest.documentType', 'policeStation');
 
         return view('appointments.edit', [
             'appointment' => $appointment,
@@ -103,6 +113,9 @@ class AppointmentController extends Controller
 
     public function update(AppointmentUpdateRequest $request, Appointment $appointment): RedirectResponse
     {
+        $appointment->load('applicationRequest');
+        $this->authorize('update', $appointment);
+
         $validated = $request->validated();
 
         $appointment->update([
@@ -118,6 +131,9 @@ class AppointmentController extends Controller
 
     public function destroy(Request $request, Appointment $appointment): RedirectResponse
     {
+        $appointment->load('applicationRequest');
+        $this->authorize('delete', $appointment);
+
         $appointment->delete();
 
         return redirect()

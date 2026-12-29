@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\DocumentType;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -28,13 +29,18 @@ final class DocumentTypeControllerTest extends TestCase
     }
 
     #[Test]
-    public function create_show_edit_update_and_destroy_work(): void
+    public function only_admin_can_create_edit_update_and_destroy_document_types(): void
     {
-        $this->get(route('document-types.create'))
+        $citizen = User::factory()->create(['role' => 'citizen']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($citizen)->get(route('document-types.create'))->assertForbidden();
+
+        $this->actingAs($admin)->get(route('document-types.create'))
             ->assertOk()
             ->assertViewIs('document-types.create');
 
-        $this->post(route('document-types.store'), [
+        $this->actingAs($admin)->post(route('document-types.store'), [
             'name' => 'Test dokument',
             'slug' => 'test-dokument',
             'description' => 'Opis test dokumenta',
@@ -48,11 +54,11 @@ final class DocumentTypeControllerTest extends TestCase
             ->assertOk()
             ->assertViewIs('document-types.show');
 
-        $this->get(route('document-types.edit', $docType))
+        $this->actingAs($admin)->get(route('document-types.edit', $docType))
             ->assertOk()
             ->assertViewIs('document-types.edit');
 
-        $this->put(route('document-types.update', $docType), [
+        $this->actingAs($admin)->put(route('document-types.update', $docType), [
             'name' => 'Izmenjen dokument',
             'slug' => 'test-dokument',
             'description' => 'Novi opis',
@@ -62,7 +68,7 @@ final class DocumentTypeControllerTest extends TestCase
 
         $this->assertSame('Izmenjen dokument', $docType->fresh()->name);
 
-        $this->delete(route('document-types.destroy', $docType))
+        $this->actingAs($admin)->delete(route('document-types.destroy', $docType))
             ->assertRedirect(route('document-types.index'));
 
         $this->assertModelMissing($docType);

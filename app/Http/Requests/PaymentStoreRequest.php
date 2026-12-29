@@ -16,7 +16,7 @@ class PaymentStoreRequest extends FormRequest
         return [
             'application_request_id' => ['required', 'integer', 'exists:application_requests,id', 'unique:payments,application_request_id'],
             'reference_number' => ['nullable', 'string', 'max:60', 'unique:payments,reference_number'],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
+            'amount' => ['nullable', 'numeric', 'min:0.01', 'max:99999999.99'],
             'method' => ['required', 'string', 'in:card,slip', 'max:30'],
             'card_holder' => ['nullable', 'string', 'max:120'],
             'card_number' => ['nullable', 'string', 'max:25'],

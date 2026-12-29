@@ -13,6 +13,8 @@ use Illuminate\View\View;
 
 class OtpController extends Controller
 {
+    private const MAX_ATTEMPTS = 5;
+
     public function create(Request $request): View
     {
         return view('auth.verify-otp');
@@ -21,7 +23,7 @@ class OtpController extends Controller
     public function store(OtpStoreRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $userId = $validated['user_id'] ?? $request->session()->get('otp_user_id');
+        $userId = $request->session()->get('otp_user_id');
 
         if (! $userId) {
             return redirect()
@@ -31,6 +33,8 @@ class OtpController extends Controller
 
         $user = User::find($userId);
         if (! $user) {
+            $request->session()->forget(['otp_user_id', 'masked_phone', 'login_remember']);
+
             return redirect()
                 ->route('logins.create')
                 ->with('error', 'Korisnički nalog nije pronađen.');
@@ -43,9 +47,24 @@ class OtpController extends Controller
             ->latest('id')
             ->first();
 
-        if (! $otp || ! Hash::check($validated['code'], $otp->code_hash)) {
-            if ($otp) {
-                $otp->increment('attempts');
+        if (! $otp || $otp->attempts >= self::MAX_ATTEMPTS) {
+            $request->session()->forget(['otp_user_id', 'masked_phone', 'login_remember']);
+
+            return redirect()
+                ->route('logins.create')
+                ->with('error', 'Prekoračen je maksimalan broj pokušaja ili je PIN kod istekao. Prijavite se ponovo.');
+        }
+
+        if (! Hash::check($validated['code'], $otp->code_hash)) {
+            $otp->increment('attempts');
+
+            if ($otp->attempts >= self::MAX_ATTEMPTS) {
+                $otp->forceFill(['expires_at' => now()->subSecond()])->save();
+                $request->session()->forget(['otp_user_id', 'masked_phone', 'login_remember']);
+
+                return redirect()
+                    ->route('logins.create')
+                    ->with('error', 'Prekoračili ste maksimalan broj neuspešnih pokušaja unosa PIN koda. Prijavite se ponovo.');
             }
 
             return back()

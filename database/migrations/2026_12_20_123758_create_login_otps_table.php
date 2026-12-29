@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::create('login_otps', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id');
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('code_hash', 255);
             $table->dateTime('expires_at');
             $table->timestamp('consumed_at')->nullable();

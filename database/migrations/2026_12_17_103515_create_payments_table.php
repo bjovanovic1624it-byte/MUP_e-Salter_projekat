@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('application_request_id')->unique();
+            $table->foreignId('application_request_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('reference_number', 60)->nullable()->unique();
             $table->decimal('amount', 10, 2);
             $table->string('method', 30);

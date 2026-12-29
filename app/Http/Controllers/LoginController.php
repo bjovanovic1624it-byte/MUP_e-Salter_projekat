@@ -15,6 +15,26 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    /**
+     * Fixed demo qualified electronic certificates accepted by the eID simulator.
+     *
+     * @var array<string, array{jmbg: string, full_name: string, email: string, phone: string}>
+     */
+    private const DEMO_CERTIFICATES = [
+        'CERT-RS-MUP-2026-0045' => [
+            'jmbg' => '2003998710045',
+            'full_name' => 'Gavrilo Đorđević',
+            'email' => 'gavrilo.djordjevic@example.com',
+            'phone' => '+381652223344',
+        ],
+        'CERT-RS-MUP-2026-0011' => [
+            'jmbg' => '0101990710011',
+            'full_name' => 'Dejan Žarković',
+            'email' => 'dejan.zarkovic@example.com',
+            'phone' => '+381641234567',
+        ],
+    ];
+
     public function create(Request $request): View
     {
         return view('auth.login');
@@ -105,15 +125,27 @@ class LoginController extends Controller
             'jmbg.digits' => 'JMBG na sertifikatu mora sadržati tačno 13 cifara.',
         ]);
 
-        if (str_contains(strtolower($validated['certificate_serial']), 'invalid') || $request->boolean('simulate_invalid_cert')) {
+        if (
+            str_contains(strtolower($validated['certificate_serial']), 'invalid')
+            || $request->boolean('simulate_invalid_cert')
+            || ! array_key_exists($validated['certificate_serial'], self::DEMO_CERTIFICATES)
+        ) {
             return back()
                 ->withInput()
                 ->with('certificate_error', 'Kvalifikovani elektronski sertifikat nije validan ili je istekao. Proverite ličnu kartu, čitač kartice ili se prijavite bez sertifikata putem email adrese i SMS PIN-a.');
         }
 
-        $jmbg = $validated['jmbg'] ?: '2003998710045';
-        $fullName = $validated['full_name'] ?: 'Gavrilo Đorđević';
-        $fallbackEmail = 'cert.'.$jmbg.'@eid.gov.rs';
+        $demoCert = self::DEMO_CERTIFICATES[$validated['certificate_serial']];
+
+        if (! empty($validated['jmbg']) && $validated['jmbg'] !== $demoCert['jmbg']) {
+            return back()
+                ->withInput()
+                ->with('certificate_error', 'Uneti JMBG se ne poklapa sa izabranim kvalifikovanim elektronskim sertifikatom.');
+        }
+
+        $jmbg = $demoCert['jmbg'];
+        $fullName = $validated['full_name'] ?? $demoCert['full_name'];
+        $fallbackEmail = $demoCert['email'];
 
         $user = User::query()
             ->where('jmbg', $jmbg)
@@ -125,7 +157,7 @@ class LoginController extends Controller
                 'name' => $fullName,
                 'email' => $fallbackEmail,
                 'jmbg' => $jmbg,
-                'phone' => '+381652223344',
+                'phone' => $demoCert['phone'],
                 'role' => 'citizen',
                 'locale' => $request->session()->get('locale', 'sr'),
                 'password' => 'cert-login-'.$jmbg,

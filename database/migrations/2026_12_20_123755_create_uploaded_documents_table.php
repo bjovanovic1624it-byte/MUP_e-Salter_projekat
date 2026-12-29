@@ -11,8 +11,8 @@ return new class extends Migration
         if (! Schema::hasTable('uploaded_documents')) {
             Schema::create('uploaded_documents', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('application_request_id');
-                $table->foreignId('required_document_id')->nullable();
+                $table->foreignId('application_request_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('required_document_id')->nullable()->constrained()->nullOnDelete();
                 $table->string('file_path', 255);
                 $table->string('original_name', 255);
                 $table->string('mime_type', 100);
