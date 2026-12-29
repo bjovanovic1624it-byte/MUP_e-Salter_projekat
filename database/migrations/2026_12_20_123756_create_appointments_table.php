@@ -14,11 +14,13 @@ return new class extends Migration
 
         Schema::create('appointments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('application_request_id')->unique();
-            $table->foreignId('police_station_id');
+            $table->foreignId('application_request_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('police_station_id')->constrained()->cascadeOnDelete();
             $table->dateTime('appointment_at');
             $table->string('status', 30)->default('booked');
             $table->timestamps();
+
+            $table->index(['police_station_id', 'appointment_at']);
         });
     }
 

@@ -18,7 +18,7 @@ class ApplicationRequestStoreRequest extends FormRequest
             'identity_method' => ['nullable', 'string', 'max:30'],
             'locale' => ['nullable', 'string', 'max:10'],
             'applicant_data' => ['nullable', 'json'],
-            'status' => ['nullable', 'string', 'in:draft,submitted,scheduled,paid,completed,rejected'],
+            'status' => ['nullable', 'string', 'in:draft,submitted'],
             'physical_visit_required' => ['nullable', 'boolean'],
             'simulate_mup_error' => ['nullable', 'boolean'],
         ];

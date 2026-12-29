@@ -6,7 +6,6 @@ use App\Http\Requests\ApplicationRequestStoreRequest;
 use App\Http\Requests\ApplicationRequestUpdateRequest;
 use App\Models\ApplicationRequest;
 use App\Models\DocumentType;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,17 +14,17 @@ class ApplicationRequestController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         $query = ApplicationRequest::with(['documentType', 'appointment.policeStation', 'payment', 'uploadedDocuments'])
             ->latest('id');
 
-        if (auth()->check()) {
-            $query->where('user_id', auth()->id());
+        if (! $user->isAdmin()) {
+            $query->where('user_id', $user->id);
         }
 
-        $applicationRequests = $query->get();
-
         return view('application-requests.index', [
-            'applicationRequests' => $applicationRequests,
+            'applicationRequests' => $query->get(),
         ]);
     }
 
@@ -53,11 +52,7 @@ class ApplicationRequestController extends Controller
         $validated = $request->validated();
 
         $documentType = DocumentType::with('requiredDocuments')->findOrFail($validated['document_type_id']);
-
-        $userId = auth()->id() ?? User::query()->value('id');
-        if (! $userId) {
-            $userId = User::factory()->create()->id;
-        }
+        $userId = $request->user()->id;
 
         $applicantData = [];
         if (! empty($validated['applicant_data'])) {
@@ -122,7 +117,7 @@ class ApplicationRequestController extends Controller
 
     public function show(Request $request, ApplicationRequest $applicationRequest): View
     {
-        $this->authorizeOwnership($applicationRequest);
+        $this->authorize('view', $applicationRequest);
 
         $applicationRequest->load([
             'user',
@@ -139,7 +134,7 @@ class ApplicationRequestController extends Controller
 
     public function edit(Request $request, ApplicationRequest $applicationRequest): View
     {
-        $this->authorizeOwnership($applicationRequest);
+        $this->authorize('update', $applicationRequest);
 
         $applicationRequest->load('documentType', 'user');
 
@@ -150,7 +145,7 @@ class ApplicationRequestController extends Controller
 
     public function update(ApplicationRequestUpdateRequest $request, ApplicationRequest $applicationRequest): RedirectResponse
     {
-        $this->authorizeOwnership($applicationRequest);
+        $this->authorize('update', $applicationRequest);
 
         $validated = $request->validated();
 
@@ -180,19 +175,12 @@ class ApplicationRequestController extends Controller
 
     public function destroy(Request $request, ApplicationRequest $applicationRequest): RedirectResponse
     {
-        $this->authorizeOwnership($applicationRequest);
+        $this->authorize('delete', $applicationRequest);
 
         $applicationRequest->delete();
 
         return redirect()
             ->route('application-requests.index')
             ->with('status', 'Zahtev je obrisan.');
-    }
-
-    private function authorizeOwnership(ApplicationRequest $applicationRequest): void
-    {
-        if (auth()->check() && (int) $applicationRequest->user_id !== (int) auth()->id()) {
-            abort(403, 'Nemate dozvolu za pristup ovom zahtevu.');
-        }
     }
 }

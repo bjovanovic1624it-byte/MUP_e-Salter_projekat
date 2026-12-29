@@ -21,9 +21,9 @@ class StoreApplicationRequestApiRequest extends FormRequest
     {
         return [
             'document_type_id' => ['required', 'integer', 'exists:document_types,id'],
-            'identity_method' => ['nullable', 'string', 'in:password_otp,certificate', 'max:30'],
+            'identity_method' => ['nullable', 'string', 'in:password_otp,certificate,api_token', 'max:30'],
             'locale' => ['nullable', 'string', 'max:10'],
-            'status' => ['nullable', 'string', 'in:draft,submitted,scheduled,paid,completed,rejected'],
+            'status' => ['nullable', 'string', 'in:draft,submitted'],
             'applicant_data' => ['nullable', 'array'],
             'physical_visit_required' => ['nullable', 'boolean'],
         ];

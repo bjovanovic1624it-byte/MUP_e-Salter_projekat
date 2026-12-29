@@ -15,7 +15,7 @@ class ApplicationRequestUpdateRequest extends FormRequest
     {
         return [
             'applicant_data' => ['nullable', 'json'],
-            'status' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', 'string', 'in:draft,submitted'],
             'locale' => ['nullable', 'string', 'max:10'],
         ];
     }

@@ -41,10 +41,6 @@
                     <form method="POST" action="{{ route('otps.store') }}" novalidate>
                         @csrf
 
-                        @if (session('otp_user_id') || old('user_id'))
-                            <input type="hidden" name="user_id" value="{{ old('user_id', session('otp_user_id')) }}">
-                        @endif
-
                         <div class="mb-4">
                             <label for="code" class="form-label fw-semibold">
                                 Jednokratni SMS PIN <span class="text-danger">*</span>

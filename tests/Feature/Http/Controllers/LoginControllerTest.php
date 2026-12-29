@@ -50,13 +50,33 @@ final class LoginControllerTest extends TestCase
 
         $this->post(route('logins.certificate.store'), [
             'certificate_serial' => 'CERT-RS-MUP-2026-0045',
-            'full_name' => 'Gavrilo Đorđević',
-            'jmbg' => '2003998710045',
             'pin_confirmed' => '1',
         ])->assertRedirect(route('application-requests.index'));
 
         $this->assertAuthenticated();
         $this->assertSame('certificate', session('identity_method'));
+    }
+
+    #[Test]
+    public function arbitrary_certificate_serial_or_mismatched_jmbg_is_rejected(): void
+    {
+        $victim = User::factory()->create(['jmbg' => '9999999999999']);
+
+        $this->post(route('logins.certificate.store'), [
+            'certificate_serial' => 'CERT-ARBITRARY-9999',
+            'jmbg' => $victim->jmbg,
+            'pin_confirmed' => '1',
+        ])->assertSessionHas('certificate_error');
+
+        $this->assertGuest();
+
+        $this->post(route('logins.certificate.store'), [
+            'certificate_serial' => 'CERT-RS-MUP-2026-0045',
+            'jmbg' => $victim->jmbg,
+            'pin_confirmed' => '1',
+        ])->assertSessionHas('certificate_error');
+
+        $this->assertGuest();
     }
 
     #[Test]

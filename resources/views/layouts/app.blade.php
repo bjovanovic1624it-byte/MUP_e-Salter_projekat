@@ -190,52 +190,54 @@
                             </li>
                         </ul>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('application-requests.*') ? 'active fw-semibold text-primary' : '' }}" href="{{ route('application-requests.index') }}">
-                            <i class="bi bi-folder2-open me-1"></i>{{ __('Moji zahtevi') }}
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('appointments.*') ? 'active fw-semibold text-primary' : '' }}" href="{{ route('appointments.index') }}">
-                            <i class="bi bi-calendar-check me-1"></i>{{ __('Zakazani termini') }}
-                        </a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {{ request()->routeIs('police-stations.*', 'required-documents.*', 'uploaded-documents.*', 'payments.*') ? 'active fw-semibold text-primary' : '' }}"
-                           href="#"
-                           role="button"
-                           data-bs-toggle="dropdown"
-                           aria-expanded="false">
-                            <i class="bi bi-gear me-1"></i>{{ __('Administracija') }}
-                        </a>
-                        <ul class="dropdown-menu shadow-sm">
-                            <li>
-                                <a class="dropdown-item" href="{{ route('document-types.index') }}">
-                                    <i class="bi bi-card-list me-2"></i>{{ __('Vrste dokumenata') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('required-documents.index') }}">
-                                    <i class="bi bi-file-earmark-check me-2"></i>{{ __('Potrebna dokumenta') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('police-stations.index') }}">
-                                    <i class="bi bi-building me-2"></i>{{ __('Policijske stanice') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('uploaded-documents.index') }}">
-                                    <i class="bi bi-cloud-upload me-2"></i>{{ __('Otpremljeni dokumenti') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('payments.index') }}">
-                                    <i class="bi bi-credit-card me-2"></i>{{ __('Uplate') }}
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
+                    @auth
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('application-requests.*') ? 'active fw-semibold text-primary' : '' }}" href="{{ route('application-requests.index') }}">
+                                <i class="bi bi-folder2-open me-1"></i>{{ __('Moji zahtevi') }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('appointments.*') ? 'active fw-semibold text-primary' : '' }}" href="{{ route('appointments.index') }}">
+                                <i class="bi bi-calendar-check me-1"></i>{{ __('Zakazani termini') }}
+                            </a>
+                        </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle {{ request()->routeIs('police-stations.*', 'required-documents.*', 'uploaded-documents.*', 'payments.*') ? 'active fw-semibold text-primary' : '' }}"
+                               href="#"
+                               role="button"
+                               data-bs-toggle="dropdown"
+                               aria-expanded="false">
+                                <i class="bi bi-gear me-1"></i>{{ auth()->user()->isAdmin() ? __('Administracija') : __('Pregled i prilozi') }}
+                            </a>
+                            <ul class="dropdown-menu shadow-sm">
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('document-types.index') }}">
+                                        <i class="bi bi-card-list me-2"></i>{{ __('Vrste dokumenata') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('required-documents.index') }}">
+                                        <i class="bi bi-file-earmark-check me-2"></i>{{ __('Potrebna dokumenta') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('police-stations.index') }}">
+                                        <i class="bi bi-building me-2"></i>{{ __('Policijske stanice') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('uploaded-documents.index') }}">
+                                        <i class="bi bi-cloud-upload me-2"></i>{{ __('Otpremljeni dokumenti') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('payments.index') }}">
+                                        <i class="bi bi-credit-card me-2"></i>{{ __('Uplate') }}
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    @endauth
                 </ul>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">

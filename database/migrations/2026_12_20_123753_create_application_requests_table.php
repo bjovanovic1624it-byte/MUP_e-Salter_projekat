@@ -11,8 +11,8 @@ return new class extends Migration
         if (! Schema::hasTable('application_requests')) {
             Schema::create('application_requests', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('user_id');
-                $table->foreignId('document_type_id');
+                $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('document_type_id')->constrained()->cascadeOnDelete();
                 $table->string('request_number', 40)->unique();
                 $table->string('identity_method', 30)->default('password_otp');
                 $table->string('locale', 10)->default('sr');

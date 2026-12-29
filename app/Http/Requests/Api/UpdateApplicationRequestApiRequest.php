@@ -19,7 +19,7 @@ class UpdateApplicationRequestApiRequest extends FormRequest
             return false;
         }
 
-        return (int) $applicationRequest->user_id === (int) $this->user()?->id;
+        return (bool) $this->user()?->can('update', $applicationRequest);
     }
 
     protected function failedAuthorization(): void
@@ -34,9 +34,9 @@ class UpdateApplicationRequestApiRequest extends FormRequest
     {
         return [
             'document_type_id' => ['sometimes', 'required', 'integer', 'exists:document_types,id'],
-            'identity_method' => ['sometimes', 'nullable', 'string', 'in:password_otp,certificate', 'max:30'],
+            'identity_method' => ['sometimes', 'nullable', 'string', 'in:password_otp,certificate,api_token', 'max:30'],
             'locale' => ['sometimes', 'nullable', 'string', 'max:10'],
-            'status' => ['sometimes', 'required', 'string', 'in:draft,submitted,scheduled,paid,completed,rejected'],
+            'status' => ['sometimes', 'required', 'string', 'in:draft,submitted'],
             'applicant_data' => ['sometimes', 'nullable', 'array'],
             'physical_visit_required' => ['sometimes', 'boolean'],
         ];

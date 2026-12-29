@@ -42,17 +42,38 @@ Route::get('/registrations/verify/{user}', [RegistrationController::class, 'veri
     ->middleware('signed');
 
 Route::get('/logins/certificate', [LoginController::class, 'certificateForm'])->name('logins.certificate');
-Route::post('/logins/certificate', [LoginController::class, 'certificateStore'])->name('logins.certificate.store');
+Route::post('/logins/certificate', [LoginController::class, 'certificateStore'])
+    ->middleware('throttle:10,1')
+    ->name('logins.certificate.store');
 Route::resource('logins', LoginController::class)->only('create', 'store');
 Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-Route::resource('otps', OtpController::class)->only('create', 'store');
+Route::get('/otps/create', [OtpController::class, 'create'])->name('otps.create');
+Route::post('/otps', [OtpController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('otps.store');
 
-Route::resource('document-types', DocumentTypeController::class);
-Route::resource('required-documents', RequiredDocumentController::class);
-Route::resource('police-stations', PoliceStationController::class);
-Route::resource('application-requests', ApplicationRequestController::class);
-Route::resource('appointments', AppointmentController::class);
-Route::resource('payments', PaymentController::class);
-Route::resource('uploaded-documents', UploadedDocumentController::class);
-Route::resource('login-otps', LoginOtpController::class)->only('create', 'store', 'show');
+Route::get('document-types', [DocumentTypeController::class, 'index'])->name('document-types.index');
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('required-documents', [RequiredDocumentController::class, 'index'])->name('required-documents.index');
+    Route::get('police-stations', [PoliceStationController::class, 'index'])->name('police-stations.index');
+
+    Route::resource('application-requests', ApplicationRequestController::class);
+    Route::resource('appointments', AppointmentController::class);
+    Route::resource('payments', PaymentController::class);
+    Route::resource('uploaded-documents', UploadedDocumentController::class);
+});
+
+Route::middleware(['auth', 'admin'])->group(function (): void {
+    Route::resource('document-types', DocumentTypeController::class)->except(['index', 'show']);
+    Route::resource('required-documents', RequiredDocumentController::class)->except(['index', 'show']);
+    Route::resource('police-stations', PoliceStationController::class)->except(['index', 'show']);
+    Route::resource('login-otps', LoginOtpController::class)->only('create', 'store', 'show');
+});
+
+Route::get('document-types/{document_type}', [DocumentTypeController::class, 'show'])->name('document-types.show');
+Route::middleware('auth')->group(function (): void {
+    Route::get('required-documents/{required_document}', [RequiredDocumentController::class, 'show'])->name('required-documents.show');
+    Route::get('police-stations/{police_station}', [PoliceStationController::class, 'show'])->name('police-stations.show');
+});

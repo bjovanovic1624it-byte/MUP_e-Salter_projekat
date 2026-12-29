@@ -14,7 +14,6 @@ class OtpStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
             'code' => ['required', 'digits:6'],
         ];
     }
